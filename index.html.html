@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RE-FLOW – Nạp lại năng lượng, giữ nhịp giữa guồng quay</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Be Vietnam Pro & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#F2F7F5',
+              100: '#E1EDE9',
+              200: '#C3DBD3',
+              300: '#9BC1B5',
+              400: '#6EA192',
+              500: '#498574',
+              600: '#2E6F5E',
+              700: '#25584B',
+              800: '#1F473D',
+              900: '#1A3A32',
+            },
+            cream: '#F7F9F8',
+          },
+          boxShadow: {
+            soft: '0 8px 30px -6px rgba(46, 111, 94, 0.08)',
+            card: '0 4px 20px -2px rgba(26, 58, 50, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F9F8;
+      color: #1A3A32;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C3DBD3;
+      border-radius: 9999px;
+    }
+    /* Breathing circle smooth transition */
+    #breath-circle {
+      transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.8s ease, box-shadow 0.8s ease;
+    }
+    @keyframes pulseGentle {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .animate-pulse-gentle {
+      animation: pulseGentle 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sage-200 selection:text-sage-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-sage-200/70">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-sage-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Leaf / Flow Wave SVG Icon -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-sage-900 truncate">RE-FLOW</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sage-100 text-sage-700">MVP Trải nghiệm</span>
+          </div>
+          <p class="text-xs sm:text-[13px] text-sage-700/85 truncate">Nạp lại năng lượng, giữ nhịp giữa guồng quay</p>
+        </div>
+      </div>
+
+      <!-- Survey / Trial Data Button -->
+      <button onclick="openSurveyModal()" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-sage-600 hover:bg-sage-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span>Khảo sát (10s)</span>
+        <span id="survey-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/20 text-[11px] font-bold">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-5 pb-16 space-y-6">
+
+    <!-- Live Dashboard Stats Banner -->
+    <section aria-label="Thống kê nhịp phục hồi" class="bg-white rounded-3xl p-4 sm:p-5 border border-sage-200/80 shadow-soft">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sage-500 animate-pulse"></span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sage-700">Nhịp phục hồi của bạn</h2>
+        </div>
+        <button onclick="pickRandomCard()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-sage-700 hover:text-sage-900 bg-sage-50 hover:bg-sage-100 px-3 py-1.5 rounded-xl border border-sage-200 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>
+          </svg>
+          <span>Rút ngẫu nhiên 1 thẻ</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <!-- Stat 1: Completed Sessions -->
+        <div class="bg-sage-50/80 rounded-2xl p-3 sm:p-3.5 border border-sage-100 text-center">
+          <div id="stat-sessions" class="text-xl sm:text-2xl font-extrabold text-sage-800">0</div>
+          <div class="text-[11px] sm:text-xs font-medium text-sage-700/80 mt-0.5">Phiên hoàn thành</div>
+        </div>
+        <!-- Stat 2: Recovery Minutes -->
+        <div class="bg-sage-50/80 rounded-2xl p-3 sm:p-3.5 border border-sage-100 text-center">
+          <div class="text-xl sm:text-2xl font-extrabold text-sage-800"><span id="stat-minutes">0</span><span class="text-xs sm:text-sm font-semibold ml-0.5">phút</span></div>
+          <div class="text-[11px] sm:text-xs font-medium text-sage-700/80 mt-0.5">Tái tạo năng lượng</div>
+        </div>
+        <!-- Stat 3: Daily Streak -->
+        <div class="bg-sage-50/80 rounded-2xl p-3 sm:p-3.5 border border-sage-100 text-center">
+          <div class="text-xl sm:text-2xl font-extrabold text-sage-800 flex items-center justify-center gap-1">
+            <span id="stat-streak">0</span>
+            <span class="text-amber-500 text-base sm:text-lg" aria-hidden="true">🔥</span>
+          </div>
+          <div class="text-[11px] sm:text-xs font-medium text-sage-700/80 mt-0.5">Chuỗi ngày giữ nhịp</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-Tap State Filter Tabs -->
+    <section aria-label="Chọn trạng thái hiện tại" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-bold text-sage-900">Bạn đang gặp tình trạng nào?</h2>
+        <span id="card-count-label" class="text-xs font-medium text-sage-600">9 thẻ hành động</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist">
+        <button onclick="setFilter('all')" id="tab-all" role="tab" class="filter-tab active-tab flex flex-col items-start justify-between p-3 rounded-2xl border text-left transition cursor-pointer">
+          <span class="text-xs font-bold">Tất cả 9 thẻ</span>
+          <span class="text-[11px] opacity-80 mt-0.5">Toàn bộ giải pháp</span>
+        </button>
+
+        <button onclick="setFilter('eye-neck')" id="tab-eye-neck" role="tab" class="filter-tab flex flex-col items-start justify-between p-3 rounded-2xl border text-left transition cursor-pointer">
+          <span class="text-xs font-bold leading-snug">👁️ Mắt & Cổ vai gáy</span>
+          <span class="text-[11px] opacity-80 mt-0.5">90 giây tại ghế</span>
+        </button>
+
+        <button onclick="setFilter('stress')" id="tab-stress" role="tab" class="filter-tab flex flex-col items-start justify-between p-3 rounded-2xl border text-left transition cursor-pointer">
+          <span class="text-xs font-bold leading-snug">🌿 Hạ nhiệt & Xả tải</span>
+          <span class="text-[11px] opacity-80 mt-0.5">120 giây dịu tâm trí</span>
+        </button>
+
+        <button onclick="setFilter('focus')" id="tab-focus" role="tab" class="filter-tab flex flex-col items-start justify-between p-3 rounded-2xl border text-left transition cursor-pointer">
+          <span class="text-xs font-bold leading-snug">⚡ Tỉnh táo & Tập trung</span>
+          <span class="text-[11px] opacity-80 mt-0.5">120–150 giây bật đà</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Action Cards Grid -->
+    <section id="cards-grid" aria-label="Danh sách thẻ hành động" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+      <!-- Cards rendered dynamically by JS -->
+    </section>
+
+    <!-- Optional Quick 25-Minute Focus Timer Banner -->
+    <section class="bg-gradient-to-br from-sage-700 to-sage-900 rounded-3xl p-5 text-white shadow-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
+          <span>⏱️ Nhịp học & làm việc sâu</span>
+        </div>
+        <h3 class="text-base sm:text-lg font-bold">Sẵn sàng cho ca tập trung 25 phút?</h3>
+        <p class="text-xs sm:text-sm text-sage-100/90">Sau khi nạp lại năng lượng với thẻ RE-FLOW, khởi động ngay đồng hồ 25:00 để vào guồng.</p>
+      </div>
+      <button onclick="openFocus25Modal()" class="w-full sm:w-auto shrink-0 px-4 py-3 rounded-2xl bg-white text-sage-900 hover:bg-sage-50 active:scale-[0.98] font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+        Bắt đầu 25:00 →
+      </button>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-sage-200/70 bg-white/70 py-4 px-4 text-center text-xs text-sage-700/80">
+    <p class="font-semibold text-sage-800">RE-FLOW – Nạp lại năng lượng, giữ nhịp giữa guồng quay</p>
+    <p class="mt-0.5">Nghỉ đúng lúc để đi đường dài bền vững • Dữ liệu lưu trực tiếp trên thiết bị của bạn</p>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: INTERACTIVE SESSION PLAYER (GUIDED TIMER + BREATHING + RATING) -->
+  <!-- ===================================================================== -->
+  <div id="player-modal" class="fixed inset-0 z-40 hidden bg-sage-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-sage-200 overflow-hidden flex flex-col max-h-[94vh]">
+      
+      <!-- Player Top Bar -->
+      <div class="px-5 py-4 bg-sage-50 border-b border-sage-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="player-badge" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-sage-600 text-white shrink-0">Thẻ 01</span>
+          <h3 id="player-title" class="text-base sm:text-lg font-extrabold text-sage-900 truncate">Mở tầm nhìn 20-20-20</h3>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Sound Mute/Unmute Toggle -->
+          <button onclick="toggleMute()" id="mute-btn" title="Bật/tắt chuông chuyển bước" class="p-2.5 rounded-xl bg-white border border-sage-200 text-sage-700 hover:bg-sage-100 transition cursor-pointer">
+            <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+          <!-- Close Modal -->
+          <button onclick="closePlayerModal()" title="Đóng" class="p-2.5 rounded-xl bg-white border border-sage-200 text-sage-700 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Player Body (Active Session View) -->
+      <div id="player-active-view" class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <!-- Situation Box -->
+        <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-950">
+          <span class="font-bold">Tình huống:</span> <span id="player-situation"></span>
+        </div>
+
+        <!-- Step Progress Segmented Bar -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-sage-700">
+            <span id="player-step-label">Bước 1 / 3</span>
+            <span id="player-total-remaining">Còn lại: 01:30</span>
+          </div>
+          <div id="step-progress-bars" class="grid grid-cols-3 gap-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Circular Timer / Animated Breathing Visualizer -->
+        <div class="flex flex-col items-center justify-center py-2">
+          <div class="relative w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center">
+            <!-- SVG Ring Progress -->
+            <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#E1EDE9" stroke-width="8" />
+              <circle id="timer-ring" cx="60" cy="60" r="52" fill="none" stroke="#2E6F5E" stroke-width="8" stroke-linecap="round"
+                stroke-dasharray="326.73" stroke-dashoffset="0" class="transition-all duration-300 ease-linear" />
+            </svg>
+
+            <!-- Inner Dynamic Breathing Circle (Used especially on Card 04 Step 2) -->
+            <div id="breath-circle" class="absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-sage-50 border border-sage-200 flex flex-col items-center justify-center text-center p-2 shadow-inner">
+              <span id="breath-phase-label" class="hidden text-[11px] font-extrabold uppercase tracking-wider text-sage-700 mb-0.5">HÍT VÀO (4s)</span>
+              <span id="timer-seconds" class="text-4xl sm:text-5xl font-extrabold text-sage-900 tabular-nums">10</span>
+              <span class="text-[11px] font-medium text-sage-600 mt-0.5">giây</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Current Step Instruction Card -->
+        <div class="bg-sage-50 rounded-2xl p-4 border border-sage-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sage-600">Hướng dẫn bước hiện tại</span>
+            <span id="step-duration-pill" class="text-xs font-bold px-2 py-0.5 rounded-lg bg-white text-sage-700 border border-sage-200">10s</span>
+          </div>
+          <p id="player-instruction" class="text-base sm:text-lg font-semibold text-sage-950 leading-relaxed">
+            Rời mắt khỏi màn hình/trang sách, nhắm nhẹ mắt để thả lỏng cơ quanh mắt.
+          </p>
+          <p class="text-xs text-sage-700 pt-1 border-t border-sage-200/60">
+            💡 <span class="font-semibold">Mẹo nhanh:</span> <span id="player-tip"></span>
+          </p>
+        </div>
+
+        <!-- Player Controls -->
+        <div class="grid grid-cols-3 gap-2.5 pt-1">
+          <button onclick="resetCurrentCard()" class="py-3 px-3 rounded-2xl bg-sage-100 hover:bg-sage-200 text-sage-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <span>Làm lại</span>
+          </button>
+
+          <button onclick="togglePlayPause()" id="play-pause-btn" class="py-3 px-4 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer">
+            <span id="play-pause-icon">⏸</span>
+            <span id="play-pause-text">Tạm dừng</span>
+          </button>
+
+          <button onclick="skipToNextStep()" class="py-3 px-3 rounded-2xl bg-sage-100 hover:bg-sage-200 text-sage-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span>Qua bước</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Player Completion & 1-Tap Post-Session Rating View -->
+      <div id="player-complete-view" class="hidden p-6 text-center space-y-5 overflow-y-auto">
+        <div class="w-16 h-16 mx-auto rounded-3xl bg-sage-100 text-sage-700 flex items-center justify-center text-3xl shadow-inner animate-pulse-gentle">
+          🌿
+        </div>
+        <div class="space-y-1.5">
+          <span class="inline-block px-3 py-1 rounded-full bg-sage-100 text-sage-800 text-xs font-bold">Hoàn thành phiên phục hồi!</span>
+          <h4 class="text-xl sm:text-2xl font-extrabold text-sage-950">Năng lượng đã được tái nạp</h4>
+          <p id="complete-summary-text" class="text-xs sm:text-sm text-sage-700">Bạn vừa hoàn thành Thẻ 01 trong 90 giây.</p>
+        </div>
+
+        <!-- 1-Tap Post-Session Quick Rating -->
+        <div id="quick-rating-box" class="bg-sage-50 rounded-2xl p-4 border border-sage-200 space-y-3 text-left">
+          <p class="text-xs sm:text-sm font-bold text-sage-900 text-center">Cảm giác của bạn ngay sau khi thực hiện?</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button onclick="submitQuickPostRating('Đỡ mỏi hơn hẳn')" class="p-3 rounded-xl bg-white hover:bg-sage-600 hover:text-white border border-sage-200 text-sage-900 font-semibold text-xs text-center shadow-xs transition cursor-pointer">
+              ✨ Đỡ mỏi hơn hẳn
+            </button>
+            <button onclick="submitQuickPostRating('Khá hơn')" class="p-3 rounded-xl bg-white hover:bg-sage-600 hover:text-white border border-sage-200 text-sage-900 font-semibold text-xs text-center shadow-xs transition cursor-pointer">
+              🙂 Khá hơn
+            </button>
+            <button onclick="submitQuickPostRating('Bình thường')" class="p-3 rounded-xl bg-white hover:bg-sage-600 hover:text-white border border-sage-200 text-sage-900 font-semibold text-xs text-center shadow-xs transition cursor-pointer">
+              😐 Bình thường
+            </button>
+          </div>
+          <p class="text-[11px] text-sage-600 text-center">Đánh giá 1 chạm giúp nhóm RE-FLOW ghi nhận hiệu quả thực tế.</p>
+        </div>
+
+        <div id="quick-rating-thanks" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs sm:text-sm font-semibold text-emerald-800">
+          ✅ Đã lưu phản hồi vào nhật ký trải nghiệm RE-FLOW!
+        </div>
+
+        <!-- Special CTA for Card 09: Launch 25:00 Focus Timer -->
+        <div id="card09-focus-cta" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+          <p class="text-xs sm:text-sm font-bold text-amber-950">🎯 Mục tiêu đã sẵn sàng! Bạn muốn bấm giờ tập trung 25 phút ngay bây giờ không?</p>
+          <button onclick="startFocus25FromCard09()" class="w-full py-3 px-4 rounded-xl bg-sage-700 hover:bg-sage-800 text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+            ⏱️ Bắt đầu đồng hồ tập trung 25:00
+          </button>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button onclick="closePlayerModal()" class="flex-1 py-3 px-4 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-bold text-sm transition cursor-pointer">
+            Quay lại bảng thẻ
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: 25-MINUTE POMODORO FOCUS TIMER                               -->
+  <!-- ===================================================================== -->
+  <div id="focus25-modal" class="fixed inset-0 z-40 hidden bg-sage-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-sage-200 p-6 text-center space-y-5">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-sage-100 text-sage-800 text-xs font-bold">⏱️ Ca tập trung sâu</span>
+        <button onclick="closeFocus25Modal()" class="p-2 rounded-xl bg-sage-50 hover:bg-rose-50 text-sage-700 hover:text-rose-700 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-1">
+        <h3 class="text-lg font-extrabold text-sage-950">Đồng hồ tập trung 25:00</h3>
+        <p class="text-xs text-sage-600">Tập trung vào đúng 1 việc duy nhất cho tới khi chuông reo.</p>
+      </div>
+
+      <div class="bg-sage-50 border border-sage-200 rounded-3xl py-7 px-4">
+        <div id="focus25-display" class="text-5xl sm:text-6xl font-extrabold text-sage-900 tabular-nums tracking-tight">25:00</div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="toggleFocus25()" id="focus25-toggle-btn" class="py-3 px-4 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-bold text-sm transition cursor-pointer">
+          Bắt đầu
+        </button>
+        <button onclick="resetFocus25()" class="py-3 px-4 rounded-2xl bg-sage-100 hover:bg-sage-200 text-sage-800 font-bold text-sm transition cursor-pointer">
+          Đặt lại 25:00
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: 10-SECOND TRIAL SURVEY & CSV/REPORT EXPORT DRAWER            -->
+  <!-- ===================================================================== -->
+  <div id="survey-modal" class="fixed inset-0 z-40 hidden bg-sage-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-sage-200 overflow-hidden flex flex-col max-h-[92vh]">
+      
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-sage-50 border-b border-sage-200/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-sage-950">Khảo sát trải nghiệm (10 giây)</h3>
+          <p class="text-xs text-sage-700">Thu thập số liệu dùng thử thực tế cho báo cáo RE-FLOW</p>
+        </div>
+        <button onclick="closeSurveyModal()" class="p-2.5 rounded-xl bg-white border border-sage-200 text-sage-700 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-5">
+        <form id="survey-form" onsubmit="handleSurveySubmit(event)" class="space-y-4">
+          <!-- Respondent Role & Name -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-sage-800 mb-1">Tên / Mã người thử (tùy chọn)</label>
+              <input type="text" id="survey-name" placeholder="VD: Minh Anh - 11A1" class="w-full px-3.5 py-2.5 rounded-xl border border-sage-200 bg-sage-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-sage-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-sage-800 mb-1">Đối tượng</label>
+              <select id="survey-role" class="w-full px-3.5 py-2.5 rounded-xl border border-sage-200 bg-sage-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-sage-500">
+                <option value="Học sinh THPT">Học sinh THPT</option>
+                <option value="Giáo viên">Giáo viên</option>
+                <option value="Người đi làm">Người đi làm</option>
+                <option value="Sinh viên">Sinh viên</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Pre-Session Fatigue Scale (1-5) -->
+          <div class="bg-sage-50/70 p-3.5 rounded-2xl border border-sage-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-sage-900">1. Mức độ mệt mỏi / căng thẳng TRƯỚC khi dùng (1–5):</label>
+              <span id="pre-score-badge" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold">4 / 5</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="pre-scale-group">
+              <!-- 1 to 5 buttons -->
+            </div>
+            <div class="flex justify-between text-[11px] text-sage-600">
+              <span>1: Rất thoải mái</span>
+              <span>5: Rất quá tải/mỏi</span>
+            </div>
+          </div>
+
+          <!-- Post-Session Fatigue Scale (1-5) -->
+          <div class="bg-sage-50/70 p-3.5 rounded-2xl border border-sage-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-sage-900">2. Mức độ mệt mỏi / căng thẳng SAU khi dùng (1–5):</label>
+              <span id="post-score-badge" class="px-2 py-0.5 rounded-lg bg-sage-200 text-sage-900 text-xs font-extrabold">2 / 5</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="post-scale-group">
+              <!-- 1 to 5 buttons -->
+            </div>
+            <div class="flex justify-between text-[11px] text-sage-600">
+              <span>1: Nhẹ nhõm, tỉnh táo</span>
+              <span>5: Vẫn rất mệt</span>
+            </div>
+          </div>
+
+          <!-- Quick Feedback Note -->
+          <div>
+            <label class="block text-xs font-bold text-sage-800 mb-1">3. Cảm nhận nhanh / Góp ý cải thiện</label>
+            <textarea id="survey-note" rows="2" placeholder="VD: Thẻ thở 4-2-6 dễ làm ngay tại lớp, đỡ buồn ngủ hơn hẳn..." class="w-full px-3.5 py-2 rounded-xl border border-sage-200 bg-sage-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-sage-500"></textarea>
+          </div>
+
+          <button type="submit" class="w-full py-3 px-4 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-extrabold text-sm shadow-md transition cursor-pointer">
+            Gửi đánh giá trải nghiệm
+          </button>
+        </form>
+
+        <!-- Collected Data Summary & Export Tools -->
+        <div class="border-t border-sage-200 pt-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-sage-700">Dữ liệu minh chứng đã thu thập (<span id="total-records-count">0</span>)</h4>
+            <button onclick="clearTrialData()" class="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">Xóa dữ liệu mẫu</button>
+          </div>
+
+          <!-- Live Aggregate Preview -->
+          <div id="aggregate-stats-box" class="bg-sage-50 rounded-2xl p-3.5 border border-sage-200 text-xs text-sage-800 space-y-1">
+            <p>Chưa có phiếu khảo sát nào. Hãy gửi thử 1 phiếu ở trên hoặc hoàn thành 1 thẻ!</p>
+          </div>
+
+          <!-- Export Buttons -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportTrialCSV()" class="py-2.5 px-3 rounded-xl bg-sage-800 hover:bg-sage-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Tải file CSV (Excel)</span>
+            </button>
+            <button onclick="copyReportSummary()" class="py-2.5 px-3 rounded-xl bg-sage-100 hover:bg-sage-200 text-sage-900 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Chép tóm tắt báo cáo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    // 1. COMPLETE DATA FOR ALL 9 RE-FLOW ACTION CARDS
+    const CARDS_DATA = [
+      {
+        id: '01',
+        category: 'eye-neck',
+        categoryLabel: 'Mắt & Cổ vai gáy',
+        icon: '👁️',
+        title: 'Mở tầm nhìn 20-20-20',
+        totalDuration: 90,
+        situation: 'Mắt rát, hoa mắt, nhòe chữ khi đọc tài liệu hoặc nhìn máy tính/điện thoại liên tục.',
+        tip: 'Tránh nhìn vào điện thoại trong lúc mắt đang "đổi ca".',
+        steps: [
+          { duration: 10, text: 'Rời mắt khỏi màn hình/trang sách, nhắm nhẹ mắt để thả lỏng cơ quanh mắt.' },
+          { duration: 60, text: 'Mở mắt và nhìn vào một vật ở xa (cách ít nhất 6m, ví dụ qua cửa sổ hoặc cuối phòng), chớp mắt chậm rãi.' },
+          { duration: 20, text: 'Xoa ấm 2 lòng bàn tay rồi úp nhẹ lên hốc mắt (không ấn mạnh) trước khi quay lại làm việc.' }
+        ]
+      },
+      {
+        id: '02',
+        category: 'eye-neck',
+        categoryLabel: 'Mắt & Cổ vai gáy',
+        icon: '🧘',
+        title: 'Xả cứng cổ vai gáy tại ghế',
+        totalDuration: 90,
+        situation: 'Vai nhô lên cao, gáy cứng đơ, hơi đau nhức vì cúi đầu hoặc gõ phím lâu.',
+        tip: 'Chuyển động chậm và đều, dừng ngay nếu thấy nhói bất thường.',
+        steps: [
+          { duration: 20, text: 'Ngồi thẳng lưng, hai chân chạm sàn, thả rơi 2 vai xuống hết mức có thể.' },
+          { duration: 30, text: 'Xoay tròn 2 vai ra sau 5 vòng chậm, sau đó xoay ra trước 5 vòng.' },
+          { duration: 40, text: 'Nghiêng tai phải về phía vai phải giữ 15s (không nhấc vai trái), đổi bên giữ 15s, rồi cằm hướng nhẹ xuống ngực 10s.' }
+        ]
+      },
+      {
+        id: '03',
+        category: 'eye-neck',
+        categoryLabel: 'Mắt & Cổ vai gáy',
+        icon: '🙆',
+        title: 'Duỗi lưng & Mở lồng ngực',
+        totalDuration: 90,
+        situation: 'Lưng bị gù về phía trước, lồng ngực bó chặt khiến thở nông và dễ uể oải.',
+        tip: 'Kết hợp giữ tư thế ngồi thẳng hơn ở 25 phút tiếp theo.',
+        steps: [
+          { duration: 30, text: 'Đan hai tay sau lưng (hoặc đặt tay lên thành ghế/mép bàn), đẩy nhẹ lồng ngực về trước, hít vào sâu.' },
+          { duration: 30, text: 'Đan hai tay đưa thẳng lên trần nhà, vươn dài cột sống, thở ra chậm rãi.' },
+          { duration: 30, text: 'Vặn mình nhẹ sang phải 15s, sang trái 15s (giữ hông cố định trên ghế).' }
+        ]
+      },
+      {
+        id: '04',
+        category: 'stress',
+        categoryLabel: 'Hạ nhiệt & Xả tải',
+        icon: '🌬️',
+        title: 'Thở sinh lý hạ nhịp tim',
+        totalDuration: 120,
+        situation: 'Căng thẳng, hồi hộp, đầu óc quay cuồng vì nhiều việc dồn cùng lúc.',
+        tip: 'Không cần thở quá gắng sức; ưu tiên sự êm và đều.',
+        steps: [
+          { duration: 30, text: 'Ngồi tựa lưng thoải mái, đặt một tay lên bụng để cảm nhận nhịp thở.' },
+          { duration: 60, isBreathingStep: true, text: 'Theo vòng tròn nhịp thở: Hít vào bằng mũi 4 giây → Giữ nhẹ 2 giây → Thở ra chậm bằng miệng 6 giây.' },
+          { duration: 30, text: 'Thở tự nhiên, thả lỏng hàm, trán và nắm tay.' }
+        ]
+      },
+      {
+        id: '05',
+        category: 'stress',
+        categoryLabel: 'Hạ nhiệt & Xả tải',
+        icon: '📝',
+        title: 'Xả tải đầu óc trên giấy',
+        totalDuration: 120,
+        situation: 'Quá nhiều ý nghĩ chạy loạn trong đầu khiến không biết bắt đầu từ đâu.',
+        tip: 'Chỉ chọn đúng 1 đầu việc để tránh rơi vào trạng thái ôm đồm.',
+        steps: [
+          { duration: 75, text: 'Lấy một tờ giấy nháp, viết nhanh mọi việc đang lo nghĩ, việc cần làm hoặc ý tưởng lộn xộn — không cần sắp xếp hay sửa lỗi.' },
+          { duration: 30, text: 'Khoanh tròn 1 việc quan trọng nhất cần làm ngay trong ca tiếp theo; gạch bỏ hoặc tạm gác những việc chưa khẩn cấp.' },
+          { duration: 15, text: 'Gập tờ giấy lại, đặt sang một bên để "gửi" bớt gánh nặng khỏi trí nhớ tạm thời.' }
+        ]
+      },
+      {
+        id: '06',
+        category: 'stress',
+        categoryLabel: 'Hạ nhiệt & Xả tải',
+        icon: '🌿',
+        title: 'Neo lại 5 giác quan',
+        totalDuration: 120,
+        situation: 'Bị cuốn vào lo âu tương lai hoặc bực bội vì chuyện vừa xảy ra, khó hiện diện ở hiện tại.',
+        tip: 'Dùng tốt khi vừa nhận tin gây áp lực hoặc trước khi bước vào bài kiểm tra/cuộc họp.',
+        steps: [
+          { duration: 40, text: 'Nhìn quanh và gọi thầm trong đầu 4 thứ rõ ràng xung quanh bạn.' },
+          { duration: 40, text: 'Chạm vào 3 bề mặt có kết cấu khác nhau (mặt bàn, vải áo, ly nước) và cảm nhận nhiệt độ/độ nhám.' },
+          { duration: 40, text: 'Lắng nghe 2 âm thanh gần–xa và hít thở 1 hơi sâu trước khi quay lại công việc.' }
+        ]
+      },
+      {
+        id: '07',
+        category: 'focus',
+        categoryLabel: 'Tỉnh táo & Tập trung',
+        icon: '⚡',
+        title: 'Đánh thức tuần hoàn tại chỗ',
+        totalDuration: 120,
+        situation: 'Buồn ngủ, nặng mí mắt, máu lưu thông chậm vì ngồi lì quá lâu.',
+        tip: 'Nếu đang ở lớp học hoặc văn phòng đông người, ưu tiên nhún gót + xoay cổ tay chân + uống nước.',
+        steps: [
+          { duration: 40, text: 'Đứng dậy cạnh bàn, nhún gót chân lên – hạ xuống nhịp nhàng 20–30 lần để kích hoạt tuần hoàn chi dưới.' },
+          { duration: 40, text: 'Vung tay nhẹ nhàng kết hợp bước dậm chân tại chỗ với nhịp độ vừa phải (tránh làm ồn nếu ở khu vực yên tĩnh).' },
+          { duration: 40, text: 'Uống vài ngụm nước mát, hít thở sâu rồi ngồi vào bàn.' }
+        ]
+      },
+      {
+        id: '08',
+        category: 'focus',
+        categoryLabel: 'Tỉnh táo & Tập trung',
+        icon: '🗂️',
+        title: 'Reset bàn làm việc 90 giây',
+        totalDuration: 120,
+        situation: 'Không gian bừa bộn, nhiều tab mở lung tung khiến tâm trí phân tán và trì hoãn.',
+        tip: 'Môi trường gọn mắt giúp giảm đáng kể chi phí chuyển đổi sự chú ý.',
+        steps: [
+          { duration: 50, text: 'Dọn gọn bề mặt ngay trước mắt: cất giấy rác, ly/chai rỗng, vật dụng không liên quan đến ca làm việc sắp tới.' },
+          { duration: 40, text: 'Trên màn hình, đóng bớt các tab/ứng dụng gây xao nhãng, chỉ giữ lại đúng tài liệu cần dùng.' },
+          { duration: 30, text: 'Đặt lại bút/chuột/sổ tay vào vị trí thuận tay và bắt đầu ngay.' }
+        ]
+      },
+      {
+        id: '09',
+        category: 'focus',
+        categoryLabel: 'Tỉnh táo & Tập trung',
+        icon: '🎯',
+        title: 'Khởi động ca 25 phút',
+        totalDuration: 150,
+        situation: 'Trì hoãn, chần chừ, mất đà sau giờ nghỉ hoặc sau khi hoàn thành một việc lớn.',
+        tip: 'Đừng chờ có hứng mới làm; hãy bắt đầu bằng 5 phút đầu tiên.',
+        steps: [
+          { duration: 45, text: 'Ghi rõ mục tiêu nhỏ nhất có thể hoàn thành trong 25 phút tới (VD: "Giải xong 5 bài trắc nghiệm" hoặc "Viết xong dàn ý phần 1").' },
+          { duration: 60, text: 'Loại bỏ yếu tố gây phân tâm gần nhất (để điện thoại xa tầm với hoặc bật chế độ không làm phiền).' },
+          { duration: 45, text: 'Bấm giờ đếm ngược 25 phút và làm việc tập trung cho tới khi hết giờ mới nghỉ.' }
+        ]
+      }
+    ];
+
+    // 2. STATE & LOCAL STORAGE KEYS
+    const STORAGE_STATS_KEY = 'reflow_stats_v1';
+    const STORAGE_SURVEYS_KEY = 'reflow_surveys_v1';
+    const STORAGE_QUICK_RATINGS_KEY = 'reflow_quick_ratings_v1';
+
+    let currentFilter = 'all';
+    let activeCard = null;
+    let currentStepIndex = 0;
+    let stepRemainingSeconds = 0;
+    let isPlaying = false;
+    let timerInterval = null;
+    let isMuted = false;
+    let audioCtx = null;
+
+    // Survey scale values
+    let selectedPreScore = 4;
+    let selectedPostScore = 2;
+
+    // 25-minute Focus Timer state
+    let focus25Remaining = 25 * 60;
+    let focus25Running = false;
+    let focus25Interval = null;
+
+    // 3. AUDIO CHIME (Web Audio API - No external URLs)
+    function playChime(type = 'step') {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const freqs = type === 'complete' ? [523.25, 659.25, 783.99] : [587.33, 783.99];
+        freqs.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.14 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.75);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.8);
+        });
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
+      showToast(isMuted ? 'Đã tắt âm báo chuyển bước' : 'Đã bật chuông dịu nhẹ');
+    }
+
+    // 4. TOAST NOTIFICATION HELPER
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-sage-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-lg border border-sage-700 text-center transition-all duration-300 opacity-0 translate-y-2';
+      toast.textContent = message;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // 5. STATS & STREAK MANAGEMENT
+    function getTodayDateString() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getYesterdayDateString() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_STATS_KEY);
+        if (!raw) return { sessions: 0, totalSeconds: 0, streak: 0, lastDate: null };
+        return JSON.parse(raw);
+      } catch (e) {
+        return { sessions: 0, totalSeconds: 0, streak: 0, lastDate: null };
+      }
+    }
+
+    function saveStats(stats) {
+      try {
+        localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
+      } catch (e) {}
+    }
+
+    function recordCompletedSession(secondsAdded) {
+      const stats = loadStats();
+      const today = getTodayDateString();
+      const yesterday = getYesterdayDateString();
+
+      stats.sessions += 1;
+      stats.totalSeconds += secondsAdded;
+
+      if (stats.lastDate === today) {
+        // Streak already counted today
+      } else if (stats.lastDate === yesterday) {
+        stats.streak += 1;
+        stats.lastDate = today;
+      } else {
+        stats.streak = 1;
+        stats.lastDate = today;
+      }
+
+      saveStats(stats);
+      renderDashboardStats();
+    }
+
+    function renderDashboardStats() {
+      const stats = loadStats();
+      document.getElementById('stat-sessions').textContent = stats.sessions;
+      const mins = Math.round((stats.totalSeconds / 60) * 10) / 10;
+      document.getElementById('stat-minutes').textContent = mins % 1 === 0 ? mins : mins.toFixed(1);
+      document.getElementById('stat-streak').textContent = stats.streak;
+
+      // Update survey count badge
+      const surveys = getSurveys();
+      const quickRatings = getQuickRatings();
+      document.getElementById('survey-badge').textContent = surveys.length + quickRatings.length;
+    }
+
+    // 6. RENDER FILTER TABS & 9 ACTION CARDS
+    function setFilter(filterKey) {
+      currentFilter = filterKey;
+      document.querySelectorAll('.filter-tab').forEach(btn => {
+        const isActive = btn.id === `tab-${filterKey}`;
+        btn.classList.toggle('bg-sage-600', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('border-sage-600', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+
+        btn.classList.toggle('bg-white', !isActive);
+        btn.classList.toggle('text-sage-900', !isActive);
+        btn.classList.toggle('border-sage-200/80', !isActive);
+        btn.classList.toggle('hover:bg-sage-50', !isActive);
+      });
+      renderCards();
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      const filtered = currentFilter === 'all'
+        ? CARDS_DATA
+        : CARDS_DATA.filter(c => c.category === currentFilter);
+
+      document.getElementById('card-count-label').textContent = `${filtered.length} thẻ hành động`;
+
+      grid.innerHTML = filtered.map(card => `
+        <article onclick="openCardPlayer('${card.id}')" class="group bg-white rounded-3xl p-4 sm:p-5 border border-sage-200/80 hover:border-sage-400 shadow-card hover:shadow-soft transition-all duration-200 flex flex-col justify-between gap-4 cursor-pointer active:scale-[0.99]">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sage-50 text-sage-700 text-[11px] font-bold border border-sage-100">
+                <span>Thẻ ${card.id}</span>
+                <span>•</span>
+                <span>${card.categoryLabel}</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 text-xs font-extrabold border border-amber-200/70">
+                ⏱ ${card.totalDuration}s
+              </span>
+            </div>
+
+            <div class="flex items-start gap-2.5 pt-0.5">
+              <span class="text-2xl shrink-0 select-none" aria-hidden="true">${card.icon}</span>
+              <h3 class="text-base sm:text-[17px] font-extrabold text-sage-950 group-hover:text-sage-700 transition leading-snug">
+                ${card.title}
+              </h3>
+            </div>
+
+            <p class="text-xs sm:text-[13px] text-sage-700/90 leading-relaxed line-clamp-2">
+              <span class="font-semibold text-sage-900">Khi nào dùng:</span> ${card.situation}
+            </p>
+          </div>
+
+          <div class="pt-2 border-t border-sage-100 flex items-center justify-between">
+            <span class="text-[11px] font-medium text-sage-600">${card.steps.length} bước hướng dẫn</span>
+            <span class="inline-flex items-center gap-1 text-xs font-extrabold text-sage-700 group-hover:translate-x-0.5 transition">
+              <span>Bắt đầu ngay</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function pickRandomCard() {
+      const pool = currentFilter === 'all'
+        ? CARDS_DATA
+        : CARDS_DATA.filter(c => c.category === currentFilter);
+      const randomCard = pool[Math.floor(Math.random() * pool.length)];
+      openCardPlayer(randomCard.id);
+    }
+
+    // 7. INTERACTIVE GUIDED SESSION PLAYER
+    function openCardPlayer(cardId) {
+      activeCard = CARDS_DATA.find(c => c.id === cardId);
+      if (!activeCard) return;
+
+      currentStepIndex = 0;
+      stepRemainingSeconds = activeCard.steps[0].duration;
+      isPlaying = true;
+
+      // Reset views
+      document.getElementById('player-active-view').classList.remove('hidden');
+      document.getElementById('player-complete-view').classList.add('hidden');
+      document.getElementById('quick-rating-box').classList.remove('hidden');
+      document.getElementById('quick-rating-thanks').classList.add('hidden');
+      document.getElementById('card09-focus-cta').classList.toggle('hidden', activeCard.id !== '09');
+
+      // Populate static card headers
+      document.getElementById('player-badge').textContent = `Thẻ ${activeCard.id}`;
+      document.getElementById('player-title').textContent = `${activeCard.icon} ${activeCard.title}`;
+      document.getElementById('player-situation').textContent = activeCard.situation;
+      document.getElementById('player-tip').textContent = activeCard.tip;
+
+      document.getElementById('player-modal').classList.remove('hidden');
+      updatePlayPauseUI();
+      renderPlayerStepUI();
+      startPlayerTimer();
+    }
+
+    function closePlayerModal() {
+      stopPlayerTimer();
+      document.getElementById('player-modal').classList.add('hidden');
+      activeCard = null;
+    }
+
+    function startPlayerTimer() {
+      stopPlayerTimer();
+      timerInterval = setInterval(() => {
+        if (!isPlaying || !activeCard) return;
+
+        if (stepRemainingSeconds > 1) {
+          stepRemainingSeconds -= 1;
+          renderTimerNumbersAndRing();
+        } else {
+          // Step finished
+          if (currentStepIndex < activeCard.steps.length - 1) {
+            currentStepIndex += 1;
+            stepRemainingSeconds = activeCard.steps[currentStepIndex].duration;
+            playChime('step');
+            renderPlayerStepUI();
+          } else {
+            // Entire card session finished!
+            completeCardSession();
+          }
+        }
+      }, 1000);
+    }
+
+    function stopPlayerTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      updatePlayPauseUI();
+      if (isPlaying) {
+        renderTimerNumbersAndRing();
+      } else {
+        resetBreathingVisual();
+      }
+    }
+
+    function updatePlayPauseUI() {
+      const icon = document.getElementById('play-pause-icon');
+      const text = document.getElementById('play-pause-text');
+      if (isPlaying) {
+        icon.textContent = '⏸';
+        text.textContent = 'Tạm dừng';
+      } else {
+        icon.textContent = '▶';
+        text.textContent = 'Tiếp tục';
+      }
+    }
+
+    function resetCurrentCard() {
+      if (!activeCard) return;
+      currentStepIndex = 0;
+      stepRemainingSeconds = activeCard.steps[0].duration;
+      isPlaying = true;
+      updatePlayPauseUI();
+      renderPlayerStepUI();
+      startPlayerTimer();
+    }
+
+    function skipToNextStep() {
+      if (!activeCard) return;
+      if (currentStepIndex < activeCard.steps.length - 1) {
+        currentStepIndex += 1;
+        stepRemainingSeconds = activeCard.steps[currentStepIndex].duration;
+        playChime('step');
+        renderPlayerStepUI();
+      } else {
+        completeCardSession();
+      }
+    }
+
+    function renderPlayerStepUI() {
+      if (!activeCard) return;
+      const step = activeCard.steps[currentStepIndex];
+
+      document.getElementById('player-step-label').textContent = `Bước ${currentStepIndex + 1} / ${activeCard.steps.length}`;
+      document.getElementById('step-duration-pill').textContent = `${step.duration}s`;
+      document.getElementById('player-instruction').textContent = step.text;
+
+      // Render segmented bars
+      const barsContainer = document.getElementById('step-progress-bars');
+      barsContainer.innerHTML = activeCard.steps.map((_, idx) => {
+        let colorClass = 'bg-sage-200';
+        if (idx < currentStepIndex) colorClass = 'bg-sage-600';
+        else if (idx === currentStepIndex) colorClass = 'bg-sage-500 animate-pulse';
+        return `<div class="h-2 rounded-full ${colorClass} transition-all"></div>`;
+      }).join('');
+
+      renderTimerNumbersAndRing();
+    }
+
+    function renderTimerNumbersAndRing() {
+      if (!activeCard) return;
+      const step = activeCard.steps[currentStepIndex];
+      document.getElementById('timer-seconds').textContent = stepRemainingSeconds;
+
+      // Calculate total remaining across remaining steps
+      let totalRem = stepRemainingSeconds;
+      for (let i = currentStepIndex + 1; i < activeCard.steps.length; i++) {
+        totalRem += activeCard.steps[i].duration;
+      }
+      const mins = Math.floor(totalRem / 60);
+      const secs = totalRem % 60;
+      document.getElementById('player-total-remaining').textContent =
+        `Còn lại: ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+      // Update SVG circle stroke offset (circumference = 2 * PI * 52 = 326.73)
+      const circumference = 326.73;
+      const fraction = stepRemainingSeconds / step.duration;
+      const offset = circumference * (1 - fraction);
+      document.getElementById('timer-ring').style.strokeDashoffset = offset;
+
+      // Card 04 Step 2: Synced 4-2-6 Physiological Breathing Visualizer
+      const breathCircle = document.getElementById('breath-circle');
+      const breathPhaseLabel = document.getElementById('breath-phase-label');
+
+      if (step.isBreathingStep && isPlaying) {
+        breathPhaseLabel.classList.remove('hidden');
+        const elapsed = step.duration - stepRemainingSeconds; // 0 to 59
+        const cyclePos = elapsed % 12; // 12-second cycle: 0..3 Inhale (4s), 4..5 Hold (2s), 6..11 Exhale (6s)
+
+        if (cyclePos < 4) {
+          breathPhaseLabel.textContent = `HÍT VÀO (${4 - cyclePos}s)`;
+          breathCircle.style.transform = 'scale(1.18)';
+          breathCircle.style.backgroundColor = '#E1EDE9';
+        } else if (cyclePos < 6) {
+          breathPhaseLabel.textContent = `GIỮ NHẸ (${6 - cyclePos}s)`;
+          breathCircle.style.transform = 'scale(1.18)';
+          breathCircle.style.backgroundColor = '#C3DBD3';
+        } else {
+          breathPhaseLabel.textContent = `THỞ RA (${12 - cyclePos}s)`;
+          breathCircle.style.transform = 'scale(0.92)';
+          breathCircle.style.backgroundColor = '#F2F7F5';
+        }
+      } else {
+        resetBreathingVisual();
+      }
+    }
+
+    function resetBreathingVisual() {
+      const breathCircle = document.getElementById('breath-circle');
+      const breathPhaseLabel = document.getElementById('breath-phase-label');
+      breathPhaseLabel.classList.add('hidden');
+      breathCircle.style.transform = 'scale(1)';
+      breathCircle.style.backgroundColor = '#F2F7F5';
+    }
+
+    function completeCardSession() {
+      stopPlayerTimer();
+      isPlaying = false;
+      playChime('complete');
+      recordCompletedSession(activeCard.totalDuration);
+
+      document.getElementById('player-active-view').classList.add('hidden');
+      document.getElementById('player-complete-view').classList.remove('hidden');
+      document.getElementById('complete-summary-text').textContent =
+        `Bạn vừa hoàn thành Thẻ ${activeCard.id} (${activeCard.title}) trong ${activeCard.totalDuration} giây.`;
+    }
+
+    // 8. QUICK POST-SESSION 1-TAP RATING
+    function getQuickRatings() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_QUICK_RATINGS_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function submitQuickPostRating(feelingLabel) {
+      if (!activeCard) return;
+      const ratings = getQuickRatings();
+      ratings.push({
+        timestamp: new Date().toLocaleString('vi-VN'),
+        cardId: activeCard.id,
+        cardTitle: activeCard.title,
+        feeling: feelingLabel
+      });
+      try {
+        localStorage.setItem(STORAGE_QUICK_RATINGS_KEY, JSON.stringify(ratings));
+      } catch (e) {}
+
+      document.getElementById('quick-rating-box').classList.add('hidden');
+      document.getElementById('quick-rating-thanks').classList.remove('hidden');
+      renderDashboardStats();
+      showToast(`Đã ghi nhận: "${feelingLabel}"`);
+    }
+
+    // 9. 25-MINUTE FOCUS TIMER (OPTIONAL AFTER CARD 09 OR FROM BANNER)
+    function startFocus25FromCard09() {
+      closePlayerModal();
+      openFocus25Modal(true);
+    }
+
+    function openFocus25Modal(autoStart = false) {
+      document.getElementById('focus25-modal').classList.remove('hidden');
+      if (autoStart) {
+        resetFocus25();
+        toggleFocus25();
+      }
+    }
+
+    function closeFocus25Modal() {
+      if (focus25Interval) {
+        clearInterval(focus25Interval);
+        focus25Interval = null;
+      }
+      focus25Running = false;
+      document.getElementById('focus25-toggle-btn').textContent = 'Bắt đầu';
+      document.getElementById('focus25-modal').classList.add('hidden');
+    }
+
+    function updateFocus25Display() {
+      const m = Math.floor(focus25Remaining / 60);
+      const s = focus25Remaining % 60;
+      document.getElementById('focus25-display').textContent =
+        `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function toggleFocus25() {
+      const btn = document.getElementById('focus25-toggle-btn');
+      if (focus25Running) {
+        focus25Running = false;
+        clearInterval(focus25Interval);
+        btn.textContent = 'Tiếp tục';
+      } else {
+        focus25Running = true;
+        btn.textContent = 'Tạm dừng';
+        focus25Interval = setInterval(() => {
+          if (focus25Remaining > 1) {
+            focus25Remaining -= 1;
+            updateFocus25Display();
+          } else {
+            clearInterval(focus25Interval);
+            focus25Running = false;
+            focus25Remaining = 0;
+            updateFocus25Display();
+            btn.textContent = 'Hoàn thành!';
+            playChime('complete');
+            showToast('🎉 Hoàn thành ca tập trung 25 phút! Hãy rút 1 thẻ RE-FLOW để nghỉ ngắn.');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetFocus25() {
+      clearInterval(focus25Interval);
+      focus25Running = false;
+      focus25Remaining = 25 * 60;
+      document.getElementById('focus25-toggle-btn').textContent = 'Bắt đầu';
+      updateFocus25Display();
+    }
+
+    // 10. 10-SECOND SURVEY MODAL & CSV/REPORT EXPORT
+    function renderSurveyScales() {
+      const preGroup = document.getElementById('pre-scale-group');
+      const postGroup = document.getElementById('post-scale-group');
+
+      preGroup.innerHTML = [1, 2, 3, 4, 5].map(num => `
+        <button type="button" onclick="selectScale('pre', ${num})"
+          class="py-2 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer ${
+            selectedPreScore === num
+              ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+              : 'bg-white text-sage-800 border-sage-200 hover:bg-amber-50'
+          }">${num}</button>
+      `).join('');
+
+      postGroup.innerHTML = [1, 2, 3, 4, 5].map(num => `
+        <button type="button" onclick="selectScale('post', ${num})"
+          class="py-2 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer ${
+            selectedPostScore === num
+              ? 'bg-sage-600 text-white border-sage-600 shadow-xs'
+              : 'bg-white text-sage-800 border-sage-200 hover:bg-sage-100'
+          }">${num}</button>
+      `).join('');
+
+      document.getElementById('pre-score-badge').textContent = `${selectedPreScore} / 5`;
+      document.getElementById('post-score-badge').textContent = `${selectedPostScore} / 5`;
+    }
+
+    function selectScale(type, val) {
+      if (type === 'pre') selectedPreScore = val;
+      else selectedPostScore = val;
+      renderSurveyScales();
+    }
+
+    function getSurveys() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_SURVEYS_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function openSurveyModal() {
+      renderSurveyScales();
+      renderAggregateSummary();
+      document.getElementById('survey-modal').classList.remove('hidden');
+    }
+
+    function closeSurveyModal() {
+      document.getElementById('survey-modal').classList.add('hidden');
+    }
+
+    function handleSurveySubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('survey-name').value.trim() || 'Ẩn danh';
+      const role = document.getElementById('survey-role').value;
+      const note = document.getElementById('survey-note').value.trim();
+
+      const surveys = getSurveys();
+      surveys.push({
+        timestamp: new Date().toLocaleString('vi-VN'),
+        name,
+        role,
+        preFatigue: selectedPreScore,
+        postFatigue: selectedPostScore,
+        improvement: selectedPreScore - selectedPostScore,
+        note
+      });
+
+      try {
+        localStorage.setItem(STORAGE_SURVEYS_KEY, JSON.stringify(surveys));
+      } catch (e) {}
+
+      document.getElementById('survey-name').value = '';
+      document.getElementById('survey-note').value = '';
+      renderDashboardStats();
+      renderAggregateSummary();
+      showToast('✅ Cảm ơn bạn! Đã lưu phiếu khảo sát trải nghiệm.');
+    }
+
+    function renderAggregateSummary() {
+      const surveys = getSurveys();
+      const quickRatings = getQuickRatings();
+      const totalCount = surveys.length + quickRatings.length;
+      document.getElementById('total-records-count').textContent = totalCount;
+
+      const box = document.getElementById('aggregate-stats-box');
+      if (surveys.length === 0 && quickRatings.length === 0) {
+        box.innerHTML = `<p>Chưa có phiếu khảo sát nào. Hãy gửi thử 1 phiếu ở trên hoặc hoàn thành 1 thẻ!</p>`;
+        return;
+      }
+
+      let html = '';
+      if (surveys.length > 0) {
+        const avgPre = (surveys.reduce((a, b) => a + b.preFatigue, 0) / surveys.length).toFixed(2);
+        const avgPost = (surveys.reduce((a, b) => a + b.postFatigue, 0) / surveys.length).toFixed(2);
+        const improvedCount = surveys.filter(s => s.postFatigue < s.preFatigue).length;
+        const pct = Math.round((improvedCount / surveys.length) * 100);
+        html += `
+          <p>• <strong>Phiếu khảo sát chi tiết:</strong> ${surveys.length} người tham gia</p>
+          <p>• <strong>Điểm mệt mỏi trung bình:</strong> Giảm từ <span class="font-bold text-amber-800">${avgPre}/5</span> xuống <span class="font-bold text-sage-700">${avgPost}/5</span></p>
+          <p>• <strong>Tỷ lệ giảm mệt mỏi/căng thẳng:</strong> <span class="font-bold text-sage-800">${pct}%</span> (${improvedCount}/${surveys.length} người)</p>
+        `;
+      }
+      if (quickRatings.length > 0) {
+        const positive = quickRatings.filter(r => r.feeling !== 'Bình thường').length;
+        html += `<p>• <strong>Đánh giá nhanh 1 chạm sau thẻ:</strong> ${quickRatings.length} lượt (${positive} lượt thấy đỡ mỏi/khá hơn)</p>`;
+      }
+      box.innerHTML = html;
+    }
+
+    function exportTrialCSV() {
+      const surveys = getSurveys();
+      const quickRatings = getQuickRatings();
+      if (surveys.length === 0 && quickRatings.length === 0) {
+        showToast('Chưa có dữ liệu khảo sát để xuất file CSV.');
+        return;
+      }
+
+      // UTF-8 BOM so Excel displays Vietnamese accents properly
+      let csvContent = '\uFEFF';
+      csvContent += 'Loại dữ liệu,Thời gian,Người tham gia,Đối tượng / Thẻ,Mệt mỏi TRƯỚC (1-5),Mệt mỏi SAU (1-5),Cảm nhận / Ghi chú\n';
+
+      surveys.forEach(s => {
+        const safeNote = `"${(s.note || '').replace(/"/g, '""')}"`;
+        csvContent += `Khảo sát 10s,"${s.timestamp}","${s.name}","${s.role}",${s.preFatigue},${s.postFatigue},${safeNote}\n`;
+      });
+
+      quickRatings.forEach(r => {
+        csvContent += `Đánh giá sau thẻ,"${r.timestamp}","Người dùng thử","Thẻ ${r.cardId} - ${r.cardTitle}",,,"${r.feeling}"\n`;
+      });
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `RE-FLOW_Du_Lieu_Dung_Thu_${getTodayDateString()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('📥 Đã tải xuống file CSV số liệu dùng thử!');
+    }
+
+    function copyReportSummary() {
+      const surveys = getSurveys();
+      const quickRatings = getQuickRatings();
+      const stats = loadStats();
+
+      let summary = `BÁO CÁO TÓM TẮT DÙNG THỬ DỰ ÁN RE-FLOW\n`;
+      summary += `- Tổng số phiên phục hồi hoàn thành trên công cụ: ${stats.sessions} phiên\n`;
+      summary += `- Số phiếu khảo sát trước - sau (thang 1-5): ${surveys.length} phiếu\n`;
+
+      if (surveys.length > 0) {
+        const avgPre = (surveys.reduce((a, b) => a + b.preFatigue, 0) / surveys.length).toFixed(2);
+        const avgPost = (surveys.reduce((a, b) => a + b.postFatigue, 0) / surveys.length).toFixed(2);
+        const improvedCount = surveys.filter(s => s.postFatigue < s.preFatigue).length;
+        const pct = Math.round((improvedCount / surveys.length) * 100);
+        summary += `- Mức độ mệt mỏi/căng thẳng trung bình giảm từ ${avgPre}/5 xuống còn ${avgPost}/5 (${pct}% người dùng ghi nhận cải thiện rõ rệt).\n`;
+      }
+      if (quickRatings.length > 0) {
+        summary += `- Đánh giá nhanh ngay sau thẻ: ${quickRatings.length} lượt.\n`;
+      }
+
+      // Copy using temporary textarea + execCommand for reliable iframe compatibility
+      const textarea = document.createElement('textarea');
+      textarea.value = summary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 Đã chép tóm tắt số liệu vào bộ nhớ tạm!');
+      } catch (e) {
+        showToast('Không thể sao chép tự động, vui lòng thử tải file CSV.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function clearTrialData() {
+      localStorage.removeItem(STORAGE_SURVEYS_KEY);
+      localStorage.removeItem(STORAGE_QUICK_RATINGS_KEY);
+      renderDashboardStats();
+      renderAggregateSummary();
+      showToast('Đã xóa dữ liệu khảo sát mẫu.');
+    }
+
+    // 11. INITIALIZE APP ON LOAD
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboardStats();
+      setFilter('all');
+    });
+  </script>
+</body>
+</html>
